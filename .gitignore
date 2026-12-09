@@ -1,0 +1,14 @@
+# Build output
+*.exe
+
+# Data files written by older versions next to the exe
+profiles.ini
+settings.ini
+last-choice.txt
+
+# Old generated icon (the app now draws app.ico itself)
+code.ico
+
+# Local notes for the AI assistant (personal paths and accounts)
+CLAUDE.md
+.claude/
