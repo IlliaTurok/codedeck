@@ -907,86 +907,105 @@ namespace VSCodeLauncher
         }
     }
 
-    // The app's own logo, drawn in code: a rounded square with the default
-    // profile gradient and three login-style avatars, the middle one selected,
-    // like the picker itself. Used in the window and for app.ico.
+    // The app's own logo, after the user's design (docs/icon.svg, 256 x 256):
+    // a light glass tile with a stack of three cards, the front one dark with
+    // a white "</>". Rendered to a bitmap, because the soft shadows need a real
+    // blur. Used for the window header and for app.ico.
     internal static class Logo
     {
-        private static readonly Color From = Color.FromArgb(10, 132, 255), To = Color.FromArgb(94, 92, 230);
+        private static readonly Color GlassFrom = Color.FromArgb(235, 0xF4, 0xF4, 0xF5);
+        private static readonly Color GlassTo = Color.FromArgb(235, 0xD4, 0xD4, 0xD8);
+        private static readonly Color CardFrom = Color.FromArgb(0x27, 0x27, 0x2A);
+        private static readonly Color CardTo = Color.FromArgb(0x09, 0x09, 0x0B);
+        private static readonly Color Ink = Color.FromArgb(0x18, 0x18, 0x1B);
 
-        public static void Draw(Graphics g, RectangleF r)
+        // The part of the 256 design that is drawn. Small icons (taskbar,
+        // Explorer) drop most of the margin so the tile fills them.
+        private static PointF origin;
+
+        public static Bitmap Render(int size)
         {
-            SmoothingMode oldMode = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float s = r.Width;
-            bool small = s < 28; // fewer details where they would blur
+            bool small = size <= 32;
+            origin = small ? new PointF(16, 12) : PointF.Empty;
+            float k = size / (small ? 224f : 256f);
+            var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bitmap))
+            {
+                g.Clear(Color.Transparent);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-            using (GraphicsPath square = Rounded(r, s * 0.225f))
-            {
-                using (var fill = new LinearGradientBrush(r, From, To, 45f))
+                // The glass tile and its shadow (blur 5, 5 down, 28 %).
+                RectangleF tile = Box(18, 14, 220, 220, k);
+                Shadow(g, size, tile, 54 * k, 5 * k, 5 * k, 0.28f * 0.92f);
+                using (GraphicsPath shape = Rounded(tile, 54 * k))
+                using (Brush fill = Diagonal(tile, GlassFrom, GlassTo))
                 {
-                    g.FillPath(fill, square);
-                }
-                // A soft sheen over the top half, as on the tiles.
-                var top = new RectangleF(r.X, r.Y, s, s * 0.55f);
-                using (var sheen = new LinearGradientBrush(new RectangleF(top.X, top.Y - 1, top.Width, top.Height + 2),
-                    Color.FromArgb(70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
-                {
-                    Region clip = g.Clip;
-                    g.SetClip(square, CombineMode.Intersect);
-                    g.FillRectangle(sheen, top);
-                    g.Clip = clip;
-                    clip.Dispose();
-                }
-            }
-
-            float cy = r.Y + s * 0.5f;
-            float side = s * (small ? 0.2f : 0.17f);
-            using (var dim = new SolidBrush(Color.FromArgb(small ? 200 : 150, 255, 255, 255)))
-            {
-                g.FillEllipse(dim, r.X + s * 0.19f - side / 2, cy - side / 2, side, side);
-                g.FillEllipse(dim, r.X + s * 0.81f - side / 2, cy - side / 2, side, side);
-            }
-            float middle = s * (small ? 0.34f : 0.3f);
-            var avatar = new RectangleF(r.X + s / 2 - middle / 2, cy - middle / 2, middle, middle);
-            using (var white = new SolidBrush(Color.White))
-            {
-                g.FillEllipse(white, avatar);
-            }
-            if (!small)
-            {
-                // A person (head and shoulders) in the gradient colour, cut by the circle.
-                using (var person = new LinearGradientBrush(avatar, From, To, 45f))
-                using (var circle = new GraphicsPath())
-                {
-                    float head = middle * 0.38f;
-                    g.FillEllipse(person, avatar.X + (middle - head) / 2, avatar.Y + middle * 0.17f, head, head);
-                    circle.AddEllipse(avatar);
-                    Region clip = g.Clip;
-                    g.SetClip(circle, CombineMode.Intersect);
-                    float shoulders = middle * 0.74f;
-                    g.FillEllipse(person, avatar.X + (middle - shoulders) / 2, avatar.Y + middle * 0.62f,
-                        shoulders, middle * 0.6f);
-                    g.Clip = clip;
-                    clip.Dispose();
-                }
-                // Region clipping is not antialiased: cover its edge with a smooth white rim.
-                float rim = Math.Max(1f, middle * 0.05f);
-                using (var pen = new Pen(Color.White, rim))
-                {
-                    RectangleF edge = avatar;
-                    edge.Inflate(-rim / 2, -rim / 2);
-                    g.DrawEllipse(pen, edge);
+                    g.FillPath(fill, shape);
                 }
 
-                // The selection ring.
-                float ring = s * 0.42f;
-                using (var pen = new Pen(Color.White, s * 0.035f))
+                // Two cards behind, then the front card with its own shadow.
+                FillRounded(g, Box(84, 56, 110, 110, k), 26.4f * k, Color.FromArgb(31, Ink));
+                FillRounded(g, Box(72, 68, 110, 110, k), 26.4f * k, Color.FromArgb(64, Ink));
+                RectangleF card = Box(60, 80, 110, 110, k);
+                Shadow(g, size, card, 26.4f * k, 4 * k, 4 * k, 0.25f);
+                using (GraphicsPath shape = Rounded(card, 26.4f * k))
+                using (Brush fill = Diagonal(card, CardFrom, CardTo))
                 {
-                    g.DrawEllipse(pen, r.X + s / 2 - ring / 2, cy - ring / 2, ring, ring);
+                    g.FillPath(fill, shape);
+                }
+
+                // "</>"
+                using (var pen = new Pen(Color.White, 11 * k))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+                    g.DrawLines(pen, new[] { Pt(96, 118, k), Pt(82, 135, k), Pt(96, 152, k) });
+                    g.DrawLine(pen, Pt(109, 156, k), Pt(121, 114, k));
+                    g.DrawLines(pen, new[] { Pt(134, 118, k), Pt(148, 135, k), Pt(134, 152, k) });
+                }
+
+                // The bright top edge, fading downwards.
+                RectangleF edge = Box(19.5f, 15.5f, 217, 217, k);
+                var edgeArea = new RectangleF(edge.X, edge.Y - 1, edge.Width, edge.Height + 2);
+                using (var brush = new LinearGradientBrush(edgeArea, Color.FromArgb(230, 255, 255, 255),
+                    Color.FromArgb(20, 255, 255, 255), LinearGradientMode.Vertical))
+                using (var pen = new Pen(brush, 2.5f * k))
+                using (GraphicsPath shape = Rounded(edge, 52.5f * k))
+                {
+                    g.DrawPath(pen, shape);
                 }
             }
-            g.SmoothingMode = oldMode;
+            return bitmap;
+        }
+
+        private static RectangleF Box(float x, float y, float width, float height, float k)
+        {
+            return new RectangleF((x - origin.X) * k, (y - origin.Y) * k, width * k, height * k);
+        }
+
+        private static PointF Pt(float x, float y, float k)
+        {
+            return new PointF((x - origin.X) * k, (y - origin.Y) * k);
+        }
+
+        // Top left to bottom right, like the SVG's x1=0 y1=0 x2=1 y2=1. The
+        // brush area is a little larger, so GDI+ does not wrap at the edge.
+        private static Brush Diagonal(RectangleF r, Color from, Color to)
+        {
+            RectangleF area = r;
+            area.Inflate(1, 1);
+            return new LinearGradientBrush(area, from, to, 45f);
+        }
+
+        private static void FillRounded(Graphics g, RectangleF r, float radius, Color color)
+        {
+            using (GraphicsPath shape = Rounded(r, radius))
+            using (var brush = new SolidBrush(color))
+            {
+                g.FillPath(brush, shape);
+            }
         }
 
         private static GraphicsPath Rounded(RectangleF r, float radius)
@@ -1001,17 +1020,68 @@ namespace VSCodeLauncher
             return path;
         }
 
-        public static Bitmap Render(int size)
+        // A drop shadow like SVG's feGaussianBlur + feOffset: the shape moved
+        // down, blurred (three box blurs approximate a Gaussian) and drawn in
+        // black at the given opacity.
+        private static void Shadow(Graphics g, int size, RectangleF r, float radius, float blur, float dy, float opacity)
         {
-            var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-            using (Graphics g = Graphics.FromImage(bitmap))
+            using (var mask = new Bitmap(size, size, PixelFormat.Format32bppArgb))
             {
-                g.Clear(Color.Transparent);
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                float pad = size >= 48 ? size * 0.04f : 0;
-                Draw(g, new RectangleF(pad, pad, size - 2 * pad, size - 2 * pad));
+                using (Graphics m = Graphics.FromImage(mask))
+                using (GraphicsPath shape = Rounded(new RectangleF(r.X, r.Y + dy, r.Width, r.Height), radius))
+                {
+                    m.Clear(Color.Transparent);
+                    m.SmoothingMode = SmoothingMode.AntiAlias;
+                    m.FillPath(Brushes.Black, shape);
+                }
+
+                var rect = new Rectangle(0, 0, size, size);
+                BitmapData data = mask.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                var pixels = new int[size * size];
+                Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+
+                var alpha = new float[pixels.Length];
+                for (int i = 0; i < pixels.Length; i++) alpha[i] = (pixels[i] >> 24) & 0xFF;
+                // Three passes of width w have the variance of a Gaussian when w^2 = 4 sigma^2 + 1.
+                int box = (int)Math.Round((Math.Sqrt(4 * blur * blur + 1) - 1) / 2);
+                var temp = new float[alpha.Length];
+                for (int pass = 0; pass < 3 && box > 0; pass++)
+                {
+                    BoxBlur(alpha, temp, size, box, true);
+                    BoxBlur(temp, alpha, size, box, false);
+                }
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    int a = (int)Math.Round(Math.Min(255f, alpha[i] * opacity));
+                    pixels[i] = a << 24;
+                }
+
+                Marshal.Copy(pixels, 0, data.Scan0, pixels.Length);
+                mask.UnlockBits(data);
+                g.DrawImage(mask, rect);
             }
-            return bitmap;
+        }
+
+        // One box-blur pass along rows or columns; pixels outside count as 0.
+        private static void BoxBlur(float[] source, float[] target, int size, int radius, bool rows)
+        {
+            float width = 2 * radius + 1;
+            for (int line = 0; line < size; line++)
+            {
+                float sum = 0;
+                for (int i = -radius; i <= radius; i++) sum += At(source, size, line, i, rows);
+                for (int i = 0; i < size; i++)
+                {
+                    target[rows ? line * size + i : i * size + line] = sum / width;
+                    sum += At(source, size, line, i + radius + 1, rows) - At(source, size, line, i - radius, rows);
+                }
+            }
+        }
+
+        private static float At(float[] source, int size, int line, int i, bool rows)
+        {
+            if (i < 0 || i >= size) return 0;
+            return source[rows ? line * size + i : i * size + line];
         }
 
         // A multi-size .ico with PNG images (Windows Vista and later read these).
@@ -1236,6 +1306,7 @@ namespace VSCodeLauncher
         private const float MinWindowWidth = 560, WindowHeight = 330, SideMargin = 48;
         private const float TileWidth = 200, TileHeight = 184, TileGap = 24, TileTop = 116;
         private const float AvatarSize = 88;
+        private const float LogoSize = 42, LogoTop = 22;
         private const float CaptionButtonWidth = 46, CaptionButtonHeight = 32;
 
         // Caption buttons, left to right, as in Windows; extra buttons go left of minimize.
@@ -1271,6 +1342,7 @@ namespace VSCodeLauncher
         private readonly Font titleFont, nameFont, subtitleFont, glyphFont, captionIconFont, labelFont;
         private readonly Font fieldFont, cellGlyphFont, pencilFont;
         private readonly Icon appIcon;
+        private Bitmap logo; // Logo.Render at the current DPI, made on first paint
         private readonly System.Windows.Forms.Timer animation = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer caretTimer = new System.Windows.Forms.Timer();
         private readonly Bitmap measureBitmap = new Bitmap(1, 1);
@@ -2686,9 +2758,16 @@ namespace VSCodeLauncher
 
             DrawCaptionButtons(g);
 
-            float iconSize = (float)Math.Round(S(32));
-            Logo.Draw(g, new RectangleF((float)Math.Round((bounds.Width - iconSize) / 2), (float)Math.Round(S(28)),
-                iconSize, iconSize));
+            // The logo's 256 box has margins (the tile spans 14..234), so the
+            // box is larger than the tile it shows.
+            int logoSize = (int)Math.Round(S(LogoSize));
+            if (logo == null || logo.Width != logoSize)
+            {
+                if (logo != null) logo.Dispose();
+                logo = Logo.Render(logoSize);
+            }
+            g.DrawImage(logo, new Rectangle((int)Math.Round((bounds.Width - logoSize) / 2f), (int)Math.Round(S(LogoTop)),
+                logoSize, logoSize));
             DrawCentered(g, Lang.T("title"), titleFont, theme.Text, 0, bounds.Width, S(66));
 
             for (int i = 0; i < TileCount; i++)
@@ -3476,6 +3555,7 @@ namespace VSCodeLauncher
                 measureBitmap.Dispose();
                 typographic.Dispose();
                 appIcon.Dispose();
+                if (logo != null) logo.Dispose();
             }
             base.Dispose(disposing);
         }

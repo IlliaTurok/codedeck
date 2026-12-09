@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" width="96" height="96" alt="">
+
 # VS Code Launcher
 
 A small Windows app that lets you keep several separate VS Code setups side by
@@ -58,8 +60,9 @@ compiler that comes with the .NET Framework
 therefore limited to C# 5. Put the exe anywhere and pin it, or make a shortcut
 to it.
 
-The app icon (`app.ico`) is drawn by the app itself. To redraw it, delete
-`app.ico` and run `build.cmd`, or run `VSCodeLauncher.exe --export-icon app.ico`.
+The app icon (`app.ico`) is drawn by the app itself, after the design in
+`docs/icon.svg`. To redraw it, delete `app.ico` and run `build.cmd`, or run
+`VSCodeLauncher.exe --export-icon app.ico`.
 
 ## Usage
 
