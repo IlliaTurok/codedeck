@@ -1,12 +1,12 @@
 <img src="docs/icon.png" width="96" height="96" alt="">
 
-# VS Code Launcher
+# CodeDeck
 
-A small Windows app that lets you keep several separate VS Code setups side by
-side (say, *Work*, *University* and *Personal*) and pick one from a profile
-picker before VS Code starts.
+**A profile launcher for VS Code.** CodeDeck is a small Windows app that keeps
+several separate VS Code setups side by side (say, *Work*, *University* and
+*Personal*) and lets you pick one before VS Code starts.
 
-![The launcher in the dark theme](docs/screenshot-dark.png)
+![CodeDeck in the dark theme](docs/screenshot-dark.png)
 
 Each profile is a real, fully separate VS Code environment: its own settings,
 extensions, keybindings, snippets and signed-in accounts (GitHub, Microsoft and
@@ -29,15 +29,15 @@ installed `Code.exe` with its own `--user-data-dir` and `--extensions-dir`.
   a profile never deletes its folders.
 - **Start Menu shortcut** "VS Code - <name>" for every profile you create,
   renamed and removed together with the profile.
-- **Window title** `[Name] …` in each created profile, so you can tell the VS
+- **Window title** `[Name] â€¦` in each created profile, so you can tell the VS
   Code windows apart.
 - **Glass settings:** ten sliders for tint, sheen, edge glow and so on, with a
   live preview.
 - **Languages:** English, Slovak, Russian and Ukrainian.
-- **Keyboard:** ←/→ or Tab to select, Enter to open, 1–6 to open a profile
+- **Keyboard:** â†/â†’ or Tab to select, Enter to open, 1â€“6 to open a profile
   directly, Ctrl+N for a new profile, Ctrl+, for settings, Esc to close.
 
-![The launcher in the light theme](docs/screenshot-light.png)
+![CodeDeck in the light theme](docs/screenshot-light.png)
 
 ## Requirements
 
@@ -54,21 +54,21 @@ installed `Code.exe` with its own `--user-data-dir` and `--extensions-dir`.
 build.cmd
 ```
 
-This compiles `VSCodeLauncher.cs` into `VSCodeLauncher.exe` with the C#
+This compiles `CodeDeck.cs` into `CodeDeck.exe` with the C#
 compiler that comes with the .NET Framework
 (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`). The code is
 therefore limited to C# 5. Put the exe anywhere and pin it, or make a shortcut
 to it.
 
 The app icon (`app.ico`) is drawn by the app itself. To redraw it, delete
-`app.ico` and run `build.cmd`, or run `VSCodeLauncher.exe --export-icon app.ico`.
+`app.ico` and run `build.cmd`, or run `CodeDeck.exe --export-icon app.ico`.
 
 ## Usage
 
 ```text
-VSCodeLauncher.exe                         show the picker
-VSCodeLauncher.exe C:\path\to\folder       show the picker, then open the folder
-VSCodeLauncher.exe --profile <id> [path]   open a profile without the picker
+CodeDeck.exe                         show the picker
+CodeDeck.exe C:\path\to\folder       show the picker, then open the folder
+CodeDeck.exe --profile <id> [path]   open a profile without the picker
 ```
 
 Profile ids are the section names in `profiles.ini`.
@@ -81,17 +81,17 @@ Profile ids are the section names in `profiles.ini`.
 
 | What | Where |
 |---|---|
-| Launcher data (`profiles.ini`, `settings.ini`, `last-choice.txt`) | `%APPDATA%\VSCodeLauncher` |
+| Launcher data (`profiles.ini`, `settings.ini`, `last-choice.txt`) | `%APPDATA%\CodeDeck` |
 | The built-in profile | the normal VS Code install: `%APPDATA%\Code` and `%USERPROFILE%\.vscode\extensions` |
-| Profiles you create | `%USERPROFILE%\.vscode-<name>\data` and `…\extensions` |
+| Profiles you create | `%USERPROFILE%\.vscode-<name>\data` and `â€¦\extensions` |
 
 ### Environment variables
 
 | Variable | Effect |
 |---|---|
-| `VSCODE_LAUNCHER_CODE` | Full path to `Code.exe`, if it is not found automatically |
-| `VSCODE_LAUNCHER_DATA` | Folder for the launcher's own data, instead of `%APPDATA%\VSCodeLauncher` |
-| `VSCODE_LAUNCHER_THEME` | `light` or `dark`, overriding the Windows theme |
+| `CODEDECK_CODE` | Full path to `Code.exe`, if it is not found automatically |
+| `CODEDECK_DATA` | Folder for the launcher's own data, instead of `%APPDATA%\CodeDeck` |
+| `CODEDECK_THEME` | `light` or `dark`, overriding the Windows theme |
 
 ## Notes
 

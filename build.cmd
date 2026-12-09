@@ -1,5 +1,5 @@
 @echo off
-rem Builds VSCodeLauncher.exe from VSCodeLauncher.cs with the C# compiler that
+rem Builds CodeDeck.exe from CodeDeck.cs with the C# compiler that
 rem ships with Windows (.NET Framework 4.x). No SDK needed.
 setlocal
 cd /d "%~dp0"
@@ -14,11 +14,11 @@ set FLAGS=/nologo /target:winexe /codepage:65001 /optimize+ /r:System.Windows.Fo
 
 rem The app draws its own icon. Without app.ico: build, export the icon, build again.
 if exist app.ico goto build
-"%CSC%" %FLAGS% /out:VSCodeLauncher.exe VSCodeLauncher.cs
+"%CSC%" %FLAGS% /out:CodeDeck.exe CodeDeck.cs
 if errorlevel 1 exit /b 1
-start "" /wait VSCodeLauncher.exe --export-icon app.ico
+start "" /wait CodeDeck.exe --export-icon app.ico
 if not exist app.ico exit /b 1
 
 :build
-"%CSC%" %FLAGS% /win32icon:app.ico /out:VSCodeLauncher.exe VSCodeLauncher.cs
+"%CSC%" %FLAGS% /win32icon:app.ico /out:CodeDeck.exe CodeDeck.cs
 exit /b %errorlevel%

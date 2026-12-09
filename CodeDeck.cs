@@ -1,4 +1,4 @@
-﻿// VS Code Launcher: pick a VS Code setup (profile) before VS Code starts.
+﻿// CodeDeck: pick a VS Code setup (profile) before VS Code starts.
 //
 // The built-in profile is the normal VS Code install (default settings and
 // extensions). Every other profile runs the same Code.exe with its own
@@ -7,21 +7,21 @@
 // launcher and listed in profiles.ini.
 //
 // Usage:
-//   VSCodeLauncher.exe                         show the picker
-//   VSCodeLauncher.exe C:\path\to\folder       show the picker, then open the folder
-//   VSCodeLauncher.exe --profile <id> [path]   skip the picker (id from profiles.ini)
-//   VSCodeLauncher.exe --export-icon <file>    write the app icon (app.ico)
+//   CodeDeck.exe                         show the picker
+//   CodeDeck.exe C:\path\to\folder       show the picker, then open the folder
+//   CodeDeck.exe --profile <id> [path]   skip the picker (id from profiles.ini)
+//   CodeDeck.exe --export-icon <file>    write the app icon (app.ico)
 //
 // Data: profiles.ini, settings.ini and last-choice.txt live in
-// %APPDATA%\VSCodeLauncher (VSCODE_LAUNCHER_DATA overrides the folder).
+// %APPDATA%\CodeDeck (CODEDECK_DATA overrides the folder).
 // Code.exe is looked up in the usual install folders and on PATH;
-// VSCODE_LAUNCHER_CODE overrides it.
+// CODEDECK_CODE overrides it.
 //
 // Look: a borderless rounded window with the native Windows 11 shadow and a
 // "liquid glass" look (Acrylic backdrop with a light tint, a sheen, an edge
 // glow and a specular rim painted on top), Windows-style caption buttons on the right,
 // login-screen style avatars and Apple's system colours. Light or dark follows
-// the Windows app theme; VSCODE_LAUNCHER_THEME=light|dark overrides it.
+// the Windows app theme; CODEDECK_THEME=light|dark overrides it.
 // Keys: Left/Right or Tab to select, Enter to open, 1-6 to open directly, Esc to close.
 // Settings: the gear caption button or Ctrl+, slides out a drawer of glass sliders
 // (live preview, saved per theme in settings.ini) and the UI
@@ -46,7 +46,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace VSCodeLauncher
+namespace CodeDeck
 {
     internal sealed class Profile
     {
@@ -151,10 +151,10 @@ namespace VSCodeLauncher
             { "errLaunch", new[] { "VS Code sa nepodarilo spustiť:\n", "Не удалось запустить VS Code:\n",
                 "Не вдалося запустити VS Code:\n", "Could not start VS Code:\n" } },
             { "errNoCode", new[] {
-                "VS Code sa nenašiel. Nainštalujte ho z code.visualstudio.com alebo nastavte VSCODE_LAUNCHER_CODE na cestu ku Code.exe.",
-                "VS Code не найден. Установите его с code.visualstudio.com или укажите путь к Code.exe в VSCODE_LAUNCHER_CODE.",
-                "VS Code не знайдено. Встановіть його з code.visualstudio.com або вкажіть шлях до Code.exe у VSCODE_LAUNCHER_CODE.",
-                "VS Code was not found. Install it from code.visualstudio.com or set VSCODE_LAUNCHER_CODE to the path of Code.exe." } },
+                "VS Code sa nenašiel. Nainštalujte ho z code.visualstudio.com alebo nastavte CODEDECK_CODE na cestu ku Code.exe.",
+                "VS Code не найден. Установите его с code.visualstudio.com или укажите путь к Code.exe в CODEDECK_CODE.",
+                "VS Code не знайдено. Встановіть його з code.visualstudio.com або вкажіть шлях до Code.exe у CODEDECK_CODE.",
+                "VS Code was not found. Install it from code.visualstudio.com or set CODEDECK_CODE to the path of Code.exe." } },
             { "glass.GlassTop", new[] { "Tónovanie hore", "Тонировка сверху", "Тонування зверху", "Top tint" } },
             { "glass.GlassBottom", new[] { "Tónovanie dole", "Тонировка снизу", "Тонування знизу", "Bottom tint" } },
             { "glass.Sheen", new[] { "Lesk", "Блеск", "Блиск", "Sheen" } },
@@ -333,7 +333,7 @@ namespace VSCodeLauncher
         public static bool Save(List<Profile> profiles)
         {
             var text = new StringBuilder();
-            text.AppendLine("; VS Code Launcher profiles. Written by the launcher; section order = tile order.");
+            text.AppendLine("; CodeDeck profiles. Written by the launcher; section order = tile order.");
             foreach (Profile p in profiles)
             {
                 text.AppendLine();
@@ -888,7 +888,7 @@ namespace VSCodeLauncher
 
         private static Theme SystemDefault()
         {
-            string forced = Environment.GetEnvironmentVariable("VSCODE_LAUNCHER_THEME");
+            string forced = Environment.GetEnvironmentVariable("CODEDECK_THEME");
             if (forced == "light") return Light();
             if (forced == "dark") return Dark();
             try
@@ -1173,15 +1173,25 @@ namespace VSCodeLauncher
 
         private static string FindDataDir()
         {
-            string forced = Environment.GetEnvironmentVariable("VSCODE_LAUNCHER_DATA");
+            string forced = Environment.GetEnvironmentVariable("CODEDECK_DATA");
             if (!string.IsNullOrEmpty(forced)) return forced;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VSCodeLauncher");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CodeDeck");
+        }
+
+        // Where earlier versions kept the data files, newest first: under the
+        // old name "VS Code Launcher" in %APPDATA% (only when the data folder
+        // is not overridden), then next to the exe.
+        private static IEnumerable<string> LegacyDataDirs()
+        {
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CODEDECK_DATA")))
+                yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VSCodeLauncher");
+            yield return AppDir;
         }
 
         // The user install, the machine-wide install, then "code" on PATH.
         private static string FindCode()
         {
-            string forced = Environment.GetEnvironmentVariable("VSCODE_LAUNCHER_CODE");
+            string forced = Environment.GetEnvironmentVariable("CODEDECK_CODE");
             if (!string.IsNullOrEmpty(forced)) return File.Exists(forced) ? forced : null;
 
             var candidates = new List<string>
@@ -1213,19 +1223,25 @@ namespace VSCodeLauncher
             return null;
         }
 
-        // Older versions kept their files next to the exe: copy them over once.
+        // Copies the data files of an earlier version over once, from the first
+        // legacy folder that has a profiles.ini. The old files stay.
         private static void PrepareDataDir()
         {
             try
             {
                 Directory.CreateDirectory(DataDir);
                 if (File.Exists(Path.Combine(DataDir, "profiles.ini"))) return;
-                if (string.Equals(Path.GetFullPath(AppDir).TrimEnd('\\'), Path.GetFullPath(DataDir).TrimEnd('\\'),
-                        StringComparison.OrdinalIgnoreCase)) return;
-                foreach (string name in DataFiles)
+                foreach (string dir in LegacyDataDirs())
                 {
-                    string old = Path.Combine(AppDir, name);
-                    if (File.Exists(old)) File.Copy(old, Path.Combine(DataDir, name), false);
+                    if (string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(DataDir).TrimEnd('\\'),
+                            StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!File.Exists(Path.Combine(dir, "profiles.ini"))) continue;
+                    foreach (string name in DataFiles)
+                    {
+                        string old = Path.Combine(dir, name);
+                        if (File.Exists(old)) File.Copy(old, Path.Combine(DataDir, name), false);
+                    }
+                    return;
                 }
             }
             catch (IOException)
@@ -1254,7 +1270,7 @@ namespace VSCodeLauncher
             Lang.Load();
             if (CodeExe == null)
             {
-                MessageBox.Show(Lang.T("errNoCode"), "VS Code Launcher",
+                MessageBox.Show(Lang.T("errNoCode"), "CodeDeck",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
@@ -1426,7 +1442,7 @@ namespace VSCodeLauncher
                      ControlStyles.ResizeRedraw | ControlStyles.Opaque, true);
             SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
 
-            Text = "VS Code Launcher";
+            Text = "CodeDeck";
             appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Icon = appIcon;
             // A captioned window keeps the native Windows 11 shadow and rounded
