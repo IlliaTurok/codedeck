@@ -907,27 +907,35 @@ namespace VSCodeLauncher
         }
     }
 
-    // The app's own logo, after the user's design (docs/icon.svg, 256 x 256):
-    // a light glass tile with a stack of three cards, the front one dark with
-    // a white "</>". Rendered to a bitmap, because the soft shadows need a real
-    // blur. Used for the window header and for app.ico.
+    // The app's own logo, after the user's design (docs/icon.svg): a light
+    // glass tile with a stack of cards, the front one dark with a white
+    // "</>". Enlarged and centred at the user's request, so it reads on the
+    // taskbar and the desktop. Coordinates are in a 256 box. Rendered to a
+    // bitmap, because the soft shadows need a real blur. Used for app.ico and
+    // the window's own icons.
     internal static class Logo
     {
-        private static readonly Color GlassFrom = Color.FromArgb(235, 0xF4, 0xF4, 0xF5);
-        private static readonly Color GlassTo = Color.FromArgb(235, 0xD4, 0xD4, 0xD8);
+        private static readonly Color GlassFrom = Color.FromArgb(0xF4, 0xF4, 0xF5);
+        private static readonly Color GlassTo = Color.FromArgb(0xD4, 0xD4, 0xD8);
         private static readonly Color CardFrom = Color.FromArgb(0x27, 0x27, 0x2A);
         private static readonly Color CardTo = Color.FromArgb(0x09, 0x09, 0x0B);
         private static readonly Color Ink = Color.FromArgb(0x18, 0x18, 0x1B);
 
-        // The part of the 256 design that is drawn. Small icons (taskbar,
-        // Explorer) drop most of the margin so the tile fills them.
+        // The card stack: three cards, each Step up and right of the one in
+        // front. The whole stack is centred, so the front card is only Step
+        // off centre. Small icons get a larger front card.
+        private const float CardRadius = 36;
+
+        // The top left of the drawn part of the 256 box (Box and Pt).
         private static PointF origin;
 
         public static Bitmap Render(int size)
         {
+            // Small icons (taskbar, Explorer lists) lose the shadows and the
+            // rim, get a fuller tile and bolder strokes.
             bool small = size <= 32;
-            origin = small ? new PointF(16, 12) : PointF.Empty;
-            float k = size / (small ? 224f : 256f);
+            origin = PointF.Empty;
+            float k = size / 256f;
             var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(bitmap))
             {
@@ -935,46 +943,68 @@ namespace VSCodeLauncher
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-                // The glass tile and its shadow (blur 5, 5 down, 28 %).
-                RectangleF tile = Box(18, 14, 220, 220, k);
-                Shadow(g, size, tile, 54 * k, 5 * k, 5 * k, 0.28f * 0.92f);
-                using (GraphicsPath shape = Rounded(tile, 54 * k))
-                using (Brush fill = Diagonal(tile, GlassFrom, GlassTo))
+                // The glass tile.
+                RectangleF tile = small ? Box(6, 6, 244, 244, k) : Box(14, 10, 228, 228, k);
+                float tileRadius = small ? 60 : 56;
+                if (!small) Shadow(g, size, tile, tileRadius * k, 5 * k, 5 * k, 0.26f);
+                using (GraphicsPath shape = Rounded(tile, tileRadius * k))
                 {
-                    g.FillPath(fill, shape);
+                    using (Brush fill = Diagonal(tile, GlassFrom, GlassTo))
+                    {
+                        g.FillPath(fill, shape);
+                    }
+                    if (small)
+                    {
+                        // Keeps the light tile apart from a light taskbar.
+                        using (var outline = new Pen(Color.FromArgb(60, 0, 0, 0), Math.Max(1f, 5 * k)))
+                        {
+                            g.DrawPath(outline, shape);
+                        }
+                    }
                 }
 
-                // Two cards behind, then the front card with its own shadow.
-                FillRounded(g, Box(84, 56, 110, 110, k), 26.4f * k, Color.FromArgb(31, Ink));
-                FillRounded(g, Box(72, 68, 110, 110, k), 26.4f * k, Color.FromArgb(64, Ink));
-                RectangleF card = Box(60, 80, 110, 110, k);
-                Shadow(g, size, card, 26.4f * k, 4 * k, 4 * k, 0.25f);
-                using (GraphicsPath shape = Rounded(card, 26.4f * k))
+                // The cards, centred on the tile.
+                float Card = small ? 172 : 150, Step = small ? 9 : 8;
+                float FrontX = 128 - (Card + 2 * Step) / 2, FrontY = FrontX + 2 * Step;
+                float dy = (tile.Y / k + tile.Height / k / 2) - 128; // the tile's centre may sit above 128
+                FillRounded(g, Box(FrontX + 2 * Step, FrontY - 2 * Step + dy, Card, Card, k), CardRadius * k,
+                    Color.FromArgb(small ? 50 : 36, Ink));
+                FillRounded(g, Box(FrontX + Step, FrontY - Step + dy, Card, Card, k), CardRadius * k,
+                    Color.FromArgb(small ? 90 : 70, Ink));
+                RectangleF card = Box(FrontX, FrontY + dy, Card, Card, k);
+                if (!small) Shadow(g, size, card, CardRadius * k, 4 * k, 4 * k, 0.25f);
+                using (GraphicsPath shape = Rounded(card, CardRadius * k))
                 using (Brush fill = Diagonal(card, CardFrom, CardTo))
                 {
                     g.FillPath(fill, shape);
                 }
 
-                // "</>"
-                using (var pen = new Pen(Color.White, 11 * k))
+                // "</>", the SVG's shape scaled with the card (110 -> 150).
+                float cx = FrontX + Card / 2, cy = FrontY + dy + Card / 2, s = Card / 110f;
+                float stroke = small ? Math.Max(1.6f, 21 * k) : 15 * k;
+                using (var pen = new Pen(Color.White, stroke))
                 {
                     pen.StartCap = LineCap.Round;
                     pen.EndCap = LineCap.Round;
                     pen.LineJoin = LineJoin.Round;
-                    g.DrawLines(pen, new[] { Pt(96, 118, k), Pt(82, 135, k), Pt(96, 152, k) });
-                    g.DrawLine(pen, Pt(109, 156, k), Pt(121, 114, k));
-                    g.DrawLines(pen, new[] { Pt(134, 118, k), Pt(148, 135, k), Pt(134, 152, k) });
+                    g.DrawLines(pen, new[] { Pt(cx - 19 * s, cy - 17 * s, k), Pt(cx - 33 * s, cy, k), Pt(cx - 19 * s, cy + 17 * s, k) });
+                    g.DrawLine(pen, Pt(cx - 6 * s, cy + 21 * s, k), Pt(cx + 6 * s, cy - 21 * s, k));
+                    g.DrawLines(pen, new[] { Pt(cx + 19 * s, cy - 17 * s, k), Pt(cx + 33 * s, cy, k), Pt(cx + 19 * s, cy + 17 * s, k) });
                 }
 
-                // The bright top edge, fading downwards.
-                RectangleF edge = Box(19.5f, 15.5f, 217, 217, k);
-                var edgeArea = new RectangleF(edge.X, edge.Y - 1, edge.Width, edge.Height + 2);
-                using (var brush = new LinearGradientBrush(edgeArea, Color.FromArgb(230, 255, 255, 255),
-                    Color.FromArgb(20, 255, 255, 255), LinearGradientMode.Vertical))
-                using (var pen = new Pen(brush, 2.5f * k))
-                using (GraphicsPath shape = Rounded(edge, 52.5f * k))
+                if (!small)
                 {
-                    g.DrawPath(pen, shape);
+                    // The bright top edge, fading downwards.
+                    RectangleF edge = tile;
+                    edge.Inflate(-1.25f * k, -1.25f * k);
+                    var edgeArea = new RectangleF(edge.X, edge.Y - 1, edge.Width, edge.Height + 2);
+                    using (var brush = new LinearGradientBrush(edgeArea, Color.FromArgb(230, 255, 255, 255),
+                        Color.FromArgb(20, 255, 255, 255), LinearGradientMode.Vertical))
+                    using (var pen = new Pen(brush, 2.5f * k))
+                    using (GraphicsPath shape = Rounded(edge, (tileRadius - 1.25f) * k))
+                    {
+                        g.DrawPath(pen, shape);
+                    }
                 }
             }
             return bitmap;
@@ -1306,7 +1336,7 @@ namespace VSCodeLauncher
         private const float MinWindowWidth = 560, WindowHeight = 330, SideMargin = 48;
         private const float TileWidth = 200, TileHeight = 184, TileGap = 24, TileTop = 116;
         private const float AvatarSize = 88;
-        private const float LogoSize = 42, LogoTop = 22;
+        private const float TitleTop = 50;
         private const float CaptionButtonWidth = 46, CaptionButtonHeight = 32;
 
         // Caption buttons, left to right, as in Windows; extra buttons go left of minimize.
@@ -1342,7 +1372,7 @@ namespace VSCodeLauncher
         private readonly Font titleFont, nameFont, subtitleFont, glyphFont, captionIconFont, labelFont;
         private readonly Font fieldFont, cellGlyphFont, pencilFont;
         private readonly Icon appIcon;
-        private Bitmap logo; // Logo.Render at the current DPI, made on first paint
+        private IntPtr bigIcon, smallIcon; // exact-size window icons (WM_SETICON)
         private readonly System.Windows.Forms.Timer animation = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer caretTimer = new System.Windows.Forms.Timer();
         private readonly Bitmap measureBitmap = new Bitmap(1, 1);
@@ -1462,6 +1492,41 @@ namespace VSCodeLauncher
         [DllImport("dwmapi.dll")]
         private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
+        private const int WM_SETICON = 0x0080, ICON_SMALL = 0, ICON_BIG = 1, SM_CXICON = 11, SM_CXSMICON = 49;
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
+
+        // WinForms gives the window one 32 px icon and lets Windows scale it,
+        // which blurs the taskbar button. Render each size Windows asks for.
+        private void SetExactIcons()
+        {
+            try
+            {
+                IntPtr oldBig = bigIcon, oldSmall = smallIcon;
+                using (Bitmap big = Logo.Render(GetSystemMetrics(SM_CXICON)))
+                using (Bitmap small = Logo.Render(GetSystemMetrics(SM_CXSMICON)))
+                {
+                    bigIcon = big.GetHicon();
+                    smallIcon = small.GetHicon();
+                }
+                SendMessage(Handle, WM_SETICON, (IntPtr)ICON_BIG, bigIcon);
+                SendMessage(Handle, WM_SETICON, (IntPtr)ICON_SMALL, smallIcon);
+                if (oldBig != IntPtr.Zero) DestroyIcon(oldBig);
+                if (oldSmall != IntPtr.Zero) DestroyIcon(oldSmall);
+            }
+            catch (Exception)
+            {
+                // Keep the icon WinForms set.
+            }
+        }
+
         [DllImport("gdi32.dll")]
         private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
 
@@ -1499,6 +1564,7 @@ namespace VSCodeLauncher
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
+            SetExactIcons();
             try
             {
                 int value = DWMWCP_ROUND;
@@ -2758,17 +2824,9 @@ namespace VSCodeLauncher
 
             DrawCaptionButtons(g);
 
-            // The logo's 256 box has margins (the tile spans 14..234), so the
-            // box is larger than the tile it shows.
-            int logoSize = (int)Math.Round(S(LogoSize));
-            if (logo == null || logo.Width != logoSize)
-            {
-                if (logo != null) logo.Dispose();
-                logo = Logo.Render(logoSize);
-            }
-            g.DrawImage(logo, new Rectangle((int)Math.Round((bounds.Width - logoSize) / 2f), (int)Math.Round(S(LogoTop)),
-                logoSize, logoSize));
-            DrawCentered(g, Lang.T("title"), titleFont, theme.Text, 0, bounds.Width, S(66));
+            // No logo above the title (the user removed it); the title sits
+            // in the middle of the space above the tiles.
+            DrawCentered(g, Lang.T("title"), titleFont, theme.Text, 0, bounds.Width, S(TitleTop));
 
             for (int i = 0; i < TileCount; i++)
             {
@@ -3555,7 +3613,8 @@ namespace VSCodeLauncher
                 measureBitmap.Dispose();
                 typographic.Dispose();
                 appIcon.Dispose();
-                if (logo != null) logo.Dispose();
+                if (bigIcon != IntPtr.Zero) DestroyIcon(bigIcon);
+                if (smallIcon != IntPtr.Zero) DestroyIcon(smallIcon);
             }
             base.Dispose(disposing);
         }
