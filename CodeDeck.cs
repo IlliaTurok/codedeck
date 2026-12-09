@@ -46,6 +46,15 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+// File details (Properties > Details, Task Manager).
+[assembly: System.Reflection.AssemblyTitle("CodeDeck")]
+[assembly: System.Reflection.AssemblyDescription("A profile launcher for VS Code")]
+[assembly: System.Reflection.AssemblyProduct("CodeDeck")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright (c) 2026 Illia Turok. MIT License.")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.0")]
+
 namespace CodeDeck
 {
     internal sealed class Profile
@@ -90,12 +99,19 @@ namespace CodeDeck
     }
 
     // UI language: Slovak, Russian, Ukrainian or English, picked in the settings
-    // drawer and saved as "language=ru" in settings.ini. The default is Russian.
+    // drawer and saved as "language=ru" in settings.ini. Until then it follows
+    // the Windows display language, with English for any other language.
     internal static class Lang
     {
         public static readonly string[] Codes = { "sk", "ru", "uk", "en" };
         public static readonly string[] Names = { "Slovenčina", "Русский", "Українська", "English" };
-        public static int Current = 1;
+        public static int Current = SystemDefault();
+
+        private static int SystemDefault()
+        {
+            int index = Array.IndexOf(Codes, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+            return index >= 0 ? index : Array.IndexOf(Codes, "en");
+        }
 
         private const string SettingKey = "language=";
 
@@ -192,7 +208,7 @@ namespace CodeDeck
             }
             catch (IOException)
             {
-                // Keep Russian.
+                // Keep the Windows language.
             }
         }
 

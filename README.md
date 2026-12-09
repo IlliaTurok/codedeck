@@ -8,6 +8,25 @@ several separate VS Code setups side by side (say, *Work*, *University* and
 
 ![CodeDeck in the dark theme](docs/screenshot-dark.png)
 
+## Download
+
+**[Download CodeDeck.exe](https://github.com/IlliaTurok/codedeck/releases/latest/download/CodeDeck.exe)**
+from the [latest release](https://github.com/IlliaTurok/codedeck/releases/latest).
+
+There is nothing to install. CodeDeck is a single portable `.exe`:
+
+1. Put it in a folder of your choice, for example
+   `%LOCALAPPDATA%\Programs\CodeDeck`.
+2. Run it.
+3. Right-click it and pin it to Start or the taskbar.
+
+On first start CodeDeck finds your VS Code install and shows one tile for it.
+
+> **Windows SmartScreen.** The exe is not code-signed, so on the first run
+> Windows may say *"Windows protected your PC"*. Click **More info** →
+> **Run anyway**. You can also check the file against the SHA-256 checksum in
+> the release notes, or [build it yourself](#build) from source.
+
 Each profile is a real, fully separate VS Code environment: its own settings,
 extensions, keybindings, snippets and signed-in accounts (GitHub, Microsoft and
 others). This is not VS Code's built-in `--profile` feature, which shares one
@@ -29,12 +48,13 @@ installed `Code.exe` with its own `--user-data-dir` and `--extensions-dir`.
   a profile never deletes its folders.
 - **Start Menu shortcut** "VS Code - <name>" for every profile you create,
   renamed and removed together with the profile.
-- **Window title** `[Name] â€¦` in each created profile, so you can tell the VS
+- **Window title** `[Name] …` in each created profile, so you can tell the VS
   Code windows apart.
 - **Glass settings:** ten sliders for tint, sheen, edge glow and so on, with a
   live preview.
-- **Languages:** English, Slovak, Russian and Ukrainian.
-- **Keyboard:** â†/â†’ or Tab to select, Enter to open, 1â€“6 to open a profile
+- **Languages:** English, Slovak, Russian and Ukrainian. It follows the
+  Windows display language until you pick one in settings.
+- **Keyboard:** ←/→ or Tab to select, Enter to open, 1–6 to open a profile
   directly, Ctrl+N for a new profile, Ctrl+, for settings, Esc to close.
 
 ![CodeDeck in the light theme](docs/screenshot-light.png)
@@ -83,7 +103,7 @@ Profile ids are the section names in `profiles.ini`.
 |---|---|
 | Launcher data (`profiles.ini`, `settings.ini`, `last-choice.txt`) | `%APPDATA%\CodeDeck` |
 | The built-in profile | the normal VS Code install: `%APPDATA%\Code` and `%USERPROFILE%\.vscode\extensions` |
-| Profiles you create | `%USERPROFILE%\.vscode-<name>\data` and `â€¦\extensions` |
+| Profiles you create | `%USERPROFILE%\.vscode-<name>\data` and `…\extensions` |
 
 ### Environment variables
 

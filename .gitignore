@@ -1,5 +1,6 @@
-# Build output
+# Build output (release files are uploaded to GitHub Releases, not committed)
 *.exe
+dist/
 
 # Data files written by older versions next to the exe
 profiles.ini
